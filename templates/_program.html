@@ -1,6 +1,6 @@
 {% macro film(item,mode) %}
 <article class="film">
-<div class="poster" aria-hidden="true">{% if item.poster and item.poster != 'None' %}<img loading="lazy" src="{{ item.poster }}" alt="">{% endif %}</div>
+<div class="poster" aria-hidden="true">{% if item.poster and item.poster != 'None' %}<img loading="lazy" referrerpolicy="no-referrer" src="{{ item.poster }}" alt="">{% endif %}</div>
 <div class="credits">
 <div class="eyebrow">{{ item.media_type or 'Movie' }}{% if item.year %} &nbsp; / &nbsp; {{ item.year }}{% endif %}</div>
 <h2>{{ item.title }}</h2>
