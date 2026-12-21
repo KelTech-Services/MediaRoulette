@@ -31,13 +31,17 @@ MediaRoulette picks a movie or show from your Plex libraries. On desktop, the fi
 
 ## Screenshots
 
-![Picker with filters beside the drive-in illustration](screenshots/Picker.png)
+### Picker
 
-| Watchlist | Settings |
-| --- | --- |
-| ![Watchlist with a saved title](screenshots/Watchlist.png) | ![Server, library and theme preferences](screenshots/Settings.png) |
+![MediaRoulette Picker with TV filters and a recommendation for Red Oaks](screenshots/Picker.png)
 
-Screenshots use sample library data.
+### Watchlist
+
+![MediaRoulette Watchlist with posters for Snowpiercer and Falling Skies](screenshots/Watchlist.png)
+
+### Settings
+
+![Server, library and theme preferences with sample libraries](screenshots/Settings.png)
 
 ## Upgrading from v1
 
