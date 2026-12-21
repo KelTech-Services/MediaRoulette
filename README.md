@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>MediaRoulette for Plex — Can't decide what to watch? Let MediaRoulette pick for you!</strong>
+  <strong>MediaRoulette for Plex - Can't decide what to watch? Let MediaRoulette pick for you!</strong>
 </p>
 
 <p align="center">
@@ -20,48 +20,63 @@
 
 ---
 
-## Features
+## What’s new in v2.0
 
-- 🎲 **Random Picker** — Randomly selects from your Movies, TV Shows, or both
-- 🎯 **Smart Filters** — Filter by media type, genre, rating, keyword, and more
-- 📺 **Watchlist** — Save picks for later viewing
-- 🌙 **Dark/Light Themes** — Choose your preferred appearance
-- 📤 **Export** — Download your watchlist as JSON or CSV
-- 🔐 **Secure** — Authenticates directly with Plex using OAuth
+MediaRoulette picks a movie or show from your Plex libraries. On desktop, the filters sit beside your pick. On a phone, open **Filters** when you need them and leave them closed when you just want to **Spin**.
 
----
+- Choose movies, TV shows, or both. Narrow the selection by genre, content rating, minimum score, keyword, release date, or unwatched status.
+- Get one pick or select **Show 3 results**. Use **Spin again** for another round.
+- Open a title in Plex, save it to your MediaRoulette watchlist, or revisit recent picks.
+- Export your watchlist as JSON or CSV. Switch between dark and light themes from the header.
 
 ## Screenshots
 
-| Picker | Watchlist | Settings |
-|--------|-----------|----------|
-| ![Picker](screenshots/Picker.png) | ![Watchlist](screenshots/Watchlist.png) | ![Settings](screenshots/Settings.png) |
+![Picker with filters beside the drive-in illustration](screenshots/Picker.png)
 
----
+| Watchlist | Settings |
+| --- | --- |
+| ![Watchlist with a saved title](screenshots/Watchlist.png) | ![Server, library and theme preferences](screenshots/Settings.png) |
 
-## Quick Start
+Screenshots use sample library data.
 
-### Docker Run (Recommended)
+## Upgrading from v1
+
+Keep your existing `/app/data` mount and `SECRET_KEY`. Back up the data directory before updating, then pull the new image and recreate the container using your existing deployment method. No data migration is required for the redesign. Do not replace a bind mount with a new empty volume.
+
+For an existing Compose installation, run these commands from the directory containing your Compose file:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+## Quick start
+
+You need a Plex account with access to a Plex Media Server. Choose **one** of the following installation methods. The image supports Linux on AMD64 and ARM64. Use `ghcr.io/keltech-services/mediaroulette:2.0` to pin this release instead of following `latest`.
+
+Generate a random session signing key locally and store it securely. Reuse it when recreating the container.
+
+```bash
+export SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+```
+
+### Docker Run
 
 ```bash
 docker run -d \
   --name mediaroulette \
   -p 5000:5000 \
   -v mediaroulette-data:/app/data \
-  -e SECRET_KEY=your-secret-key-here \
+  -e SECRET_KEY="${SECRET_KEY:?Set SECRET_KEY first}" \
   --restart unless-stopped \
   ghcr.io/keltech-services/mediaroulette:latest
 ```
 
-Then open **http://localhost:5000** in your browser.
-
 ### Docker Compose
 
-Create a `docker-compose.yml` file:
+Save this example as `compose.yaml`. Set `SECRET_KEY` in your shell or a private `.env` file alongside it. Do not commit this file with secrets.
 
 ```yaml
-version: '3.8'
-
 services:
   mediaroulette:
     image: ghcr.io/keltech-services/mediaroulette:latest
@@ -71,69 +86,44 @@ services:
     volumes:
       - mediaroulette-data:/app/data
     environment:
-      - SECRET_KEY=your-secret-key-here
+      SECRET_KEY: "${SECRET_KEY:?Set SECRET_KEY first}"
     restart: unless-stopped
 
 volumes:
   mediaroulette-data:
 ```
 
-Then run:
-
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
----
+Open [http://localhost:5000](http://localhost:5000) on the Docker host. From another device, use the host’s address instead of localhost. Keep the app on a trusted network or behind an authenticated HTTPS proxy.
 
-## Configuration
+## First run
 
-### Environment Variables
+1. Create your local admin account. Only skip local sign-in if a separate authentication proxy protects every route, including direct access to the container.
+2. Select **Sign in with Plex** and enter the displayed code at [plex.tv/link](https://plex.tv/link). If it expires, choose **Refresh code**.
+3. In **Settings**, select your server and one or more movie or TV libraries. Leave a category empty to exclude it. Select **Save settings**.
+4. In **Picker**, select **Spin**. Choose **Watch in Plex** to open a title or **Add to watchlist** to save it in MediaRoulette. This list is separate from Plex’s own watchlist.
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `SECRET_KEY` | Flask session encryption key (see below) | `mediaroulette-dev-key-change-in-prod` |
-| `PORT` | Port to run the application | `5000` |
+## History and filters
 
-### Generating a Secret Key
+- **View history** shows recent picks when **Save recent picks** is enabled in Settings. Up to 20 are kept.
+- **Reset seen** allows previous suggestions to appear again. It does not change Plex’s watched status.
+- If there are no matches, try **Reset filters** or check your selected libraries.
 
-The `SECRET_KEY` is used to securely sign session cookies. You should generate your own random key, especially if exposing the app outside your local network.
+## Configuration and storage
 
-**Option 1:** Generate one online at [IT Tools Token Generator](https://it-tools.tech/token-generator?length=32)
+The Docker image listens on container port `5000`. To use a different host port, change the left side of the mapping, for example `8080:5000`. The `PORT` variable applies when running `python app.py` directly.
 
-**Option 2:** Generate via command line:
-```bash
-python3 -c "import secrets; print(secrets.token_hex(32))"
-```
+Flask uses `SECRET_KEY` to sign session cookies, not encrypt them. Protect the key and the entire data directory. The default development key is not suitable for a deployed instance.
 
-Then replace `your-secret-key-here` in the Docker command or compose file with your generated key.
-
-### Data Storage
-
-All user data is stored in the `/app/data` directory inside the container:
-
-- `config.json` — Plex connection settings and preferences
-- `watchlist.json` — Your saved watchlist items
-
-Mount this directory as a volume to persist data between container restarts.
-
----
-
-## How to Use
-
-### 1. Sign In
-Open MediaRoulette in your browser and click **Sign in with Plex**. You'll receive a code to enter at [plex.tv/link](https://plex.tv/link).
-
-### 2. Configure Libraries
-After signing in, go to **Settings** and select your Plex server and libraries (Movies and/or TV Shows).
-
-### 3. Spin the Wheel
-Return to the **Picker** page, set your filters (or leave them as defaults), and click **Spin** to get a random recommendation.
-
-### 4. Save to Watchlist
-Found something interesting? Click **Add to Watchlist** to save it for later. Access your saved items from the **Watchlist** page.
-
----
+| File in `/app/data` | Purpose |
+| --- | --- |
+| `config.json` | Plex connection details, selected libraries and preferences |
+| `users.json` | Local account and password hash |
+| `watchlist.json` | Saved titles |
+| `pick_history.json` | Recent picks |
 
 ## Building from Source
 
@@ -166,51 +156,35 @@ Open **http://localhost:5000** in your browser.
 
 ```bash
 docker build -t mediaroulette .
-docker run -d -p 5000:5000 -v mediaroulette-data:/app/data mediaroulette
+docker run -d -p 5000:5000 -e SECRET_KEY="${SECRET_KEY:?Set SECRET_KEY first}" -v mediaroulette-data:/app/data mediaroulette
 ```
 
 ---
 
 ## Troubleshooting
 
-### Forgot Password / Locked Out
+### Forgot password or locked out
 
-If you forgot your password or mistyped it during setup, you can reset your account:
+**Settings → Reset password** removes the local admin account. Use it only if you intend to repeat account setup. If locked out, stop the container, restrict access to the setup page, back up the data directory, and move `users.json` to a private backup location outside the mount. Restart the container and immediately create a new account. Keep `config.json` and the other data files intact.
 
-**Option 1: Via Settings (if logged in)**
+### Missing picks or posters
 
-Go to **Settings** and click **Reset Password**. This will delete your account and redirect you to create a new one.
-
-**Option 2: Manual Reset (if locked out)**
-
-Delete the `users.json` file from your data directory and refresh the page:
-
-```bash
-# Docker volume
-docker exec mediaroulette rm /app/data/users.json
-
-# Or if using a bind mount (e.g., Portainer/Unraid)
-rm /path/to/your/data/users.json
-```
-
-After deleting the file, reload MediaRoulette in your browser — you'll be prompted to create a new admin account.
-
-> **Note:** This only resets your MediaRoulette login. Your Plex connection and settings are preserved in `config.json`.
+Check your Plex connection and library selections in **Settings**. MediaRoulette shows the drive-in illustration when a poster is unavailable.
 
 ---
 
 ## Tech Stack
 
 - **Backend:** Python, Flask
-- **Frontend:** HTML, CSS, Jinja2 Templates
-- **Authentication:** Plex OAuth
+- **Frontend:** HTML, CSS, JavaScript, Jinja2 templates
+- **Authentication:** Local admin or external proxy, plus Plex account linking
 - **Deployment:** Docker, Gunicorn
 
 ---
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License - see [LICENSE](LICENSE) for details.
 
 ---
 

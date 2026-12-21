@@ -1,0 +1,24 @@
+{% macro film(item,mode) %}
+<article class="film">
+<div class="poster" aria-hidden="true">{% if item.poster and item.poster != 'None' %}<img loading="lazy" src="{{ item.poster }}" alt="">{% endif %}</div>
+<div class="credits">
+<div class="eyebrow">{{ item.media_type or 'Movie' }}{% if item.year %} &nbsp; / &nbsp; {{ item.year }}{% endif %}</div>
+<h2>{{ item.title }}</h2>
+<div class="facts">
+{% if item.rating and item.rating not in ['N/A','None'] %}<span>{{ item.rating }}</span>{% endif %}
+{% if item.runtime and item.runtime not in ['N/A','None'] %}<span>{{ item.runtime }} min</span>{% endif %}
+{% if item.audience_rating and item.audience_rating != 'None' %}<strong aria-label="Audience score">★ {{ item.audience_rating }}</strong>{% endif %}
+</div>
+{% if item.genres %}<p class="sub">{{ item.genres }}</p>{% endif %}
+{% if item.summary %}<p class="synopsis">{{ item.summary }}</p>{% endif %}
+<div class="actions">
+{% if item.link and item.link != 'None' %}<a class="btn primary" href="{{ item.link }}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">▶</span> Watch in Plex</a>{% endif %}
+{% if mode=='pick' %}<form method="post">
+{% for attr in ['title','year','summary','genres','poster','link','rating','runtime','audience_rating','media_type'] %}
+<input type="hidden" name="saved_{{ attr }}" value="{{ item[attr] }}">{% endfor %}
+<button name="add_to_watchlist" value="true">+ Add to watchlist</button>
+</form>{% elif mode=='saved' %}
+<form method="post" action="{{ url_for('watchlist') }}"><input type="hidden" name="title" value="{{ item.title }}"><input type="hidden" name="year" value="{{ item.year }}"><button class="quiet danger" aria-label="Remove {{ item.title }} from watchlist">Remove</button></form>
+{% endif %}
+</div></div></article>
+{% endmacro %}

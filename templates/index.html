@@ -1,244 +1,72 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MediaRoulette</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
-    <script>
-        const savedTheme = localStorage.getItem('theme') || '{{ config.default_theme | default("dark") }}';
-        document.documentElement.classList.add(savedTheme);
-
-        function toggleTheme() {
-            const html = document.documentElement;
-            const toggleBtn = document.getElementById('theme-toggle');
-            const newTheme = html.classList.contains('dark') ? 'light' : 'dark';
-            html.classList.remove('dark', 'light');
-            html.classList.add(newTheme);
-            localStorage.setItem('theme', newTheme);
-            if (toggleBtn) toggleBtn.innerText = newTheme === 'dark' ? '☀️' : '🌙';
-        }
-
-        window.onload = () => {
-            const toggleBtn = document.getElementById('theme-toggle');
-            const currentTheme = localStorage.getItem('theme') || '{{ config.default_theme | default("dark") }}';
-            if (toggleBtn) toggleBtn.innerText = currentTheme === 'dark' ? '☀️' : '🌙';
-        };
-    </script>
-</head>
-<body>
-<div class="container">
-
-    <div class="top-bar">
-        <a href="{{ url_for('watchlist') }}">
-            <button type="button">📺 Watchlist</button>
-        </a>
-        <a href="{{ url_for('settings') }}">
-            <button type="button">⚙️ Settings</button>
-        </a>
-        <button id="theme-toggle" type="button" onclick="toggleTheme()">☀️</button>
-    </div>
-
-    <div class="logo-container">
-        <img src="{{ url_for('static', filename='img/logo.png') }}" alt="MediaRoulette Logo">
-    </div>
-
-    {% if config.get('plex_token') %}
-
-    <form method="POST" id="spin-form">
-        <div class="form-row">
-            <div class="form-group">
-                <label for="media_type">Media Type</label>
-                <select name="media_type" id="media_type">
-                    {% if has_movies and has_tvshows %}
-                    <option value="both" {% if filters.media_type == 'both' or not filters.media_type %}selected{% endif %}>Movies & TV Shows</option>
-                    {% endif %}
-                    {% if has_movies %}
-                    <option value="movie" {% if filters.media_type == 'movie' or (has_movies and not has_tvshows) %}selected{% endif %}>Movies Only</option>
-                    {% endif %}
-                    {% if has_tvshows %}
-                    <option value="show" {% if filters.media_type == 'show' or (has_tvshows and not has_movies) %}selected{% endif %}>TV Shows Only</option>
-                    {% endif %}
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="genre">Genre</label>
-                <select name="genre" id="genre">
-                    <option value="">All Genres</option>
-                    {% for genre in genres %}
-                        <option value="{{ genre }}" {% if filters.genre == genre %}selected{% endif %}>{{ genre }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label for="rating">Rating</label>
-                <select name="rating" id="rating">
-                    <option value="">All Ratings</option>
-                    {% for rating in rating_options %}
-                        <option value="{{ rating }}" {% if filters.rating == rating %}selected{% endif %}>{{ rating }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="min_score">Minimum Star Score</label>
-                <select name="min_score" id="min_score">
-                    <option value="" {% if not filters.min_score %}selected{% endif %}>Any Score</option>
-                    <option value="5" {% if filters.min_score == '5' %}selected{% endif %}>⭐ 5+</option>
-                    <option value="6" {% if filters.min_score == '6' %}selected{% endif %}>⭐ 6+</option>
-                    <option value="7" {% if filters.min_score == '7' %}selected{% endif %}>⭐ 7+</option>
-                    <option value="8" {% if filters.min_score == '8' %}selected{% endif %}>⭐ 8+</option>
-                    <option value="9" {% if filters.min_score == '9' %}selected{% endif %}>⭐ 9+</option>
-                </select>
-            </div>
-        </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label for="keyword">Keyword</label>
-                <input type="text" name="keyword" id="keyword" placeholder="e.g. survival, comedy" value="{{ filters.keyword or '' }}">
-            </div>
-        </div>
-
-        <div class="checkbox-row">
-            <label><input type="checkbox" name="unwatched" {% if filters.unwatched %}checked{% endif %}> Unwatched Only</label>
-            <label><input type="checkbox" name="recent_releases" {% if filters.recent_releases %}checked{% endif %}> Recent (5 Years)</label>
-            <label><input type="checkbox" name="show_three" {% if filters.show_three %}checked{% endif %}> Show 3 Results</label>
-            <button type="submit" name="reset_filters" value="true" title="Clears all filter selections and resets to defaults" style="width: auto; padding: 8px 16px; background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border); font-size: 14px;">↺ Reset Filters</button>
-            {% if seen_count > 0 %}
-            <button type="submit" name="reset_seen" value="true" title="Clears the list of items you've already seen, allowing them to appear again" style="width: auto; padding: 8px 16px; background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border); font-size: 14px;">🔄 Reset Seen Items ({{ seen_count }})</button>
-            {% endif %}
-        </div>
-
-        <button type="submit" id="spin-btn">🎲 Spin</button>
-    </form>
-
-    {% if all_seen %}
-    <div style="background: rgba(229, 160, 21, 0.15); color: var(--accent); padding: 12px 16px; border-radius: 8px; margin: 16px 0; text-align: center;">
-        ⚠️ All {{ total_matching }} unique suggestions have been displayed based on your criteria. If you continue spinning, you will see repeat suggestions.
-        <form method="POST" style="display: inline; margin-left: 8px;">
-            <button type="submit" name="reset_seen" value="true" style="width: auto; padding: 6px 12px; font-size: 13px; background: var(--accent); color: #000;">Reset Seen Items</button>
-        </form>
-    </div>
-    {% endif %}
-
-    {% if results is not none and results|length == 0 %}
-    <p class="text-center text-muted" style="margin: 24px 0;">No matches found. Try adjusting your filters.</p>
-    {% endif %}
-
-    {% for result in results %}
-    <div class="result-card" style="text-align: center;">
-        {% if result.poster %}
-            <img src="{{ result.poster }}" alt="Poster" class="poster">
-        {% endif %}
-        <span class="media-type-badge {{ 'movie' if result.media_type == 'Movie' else 'tvshow' }}" title="{{ result.media_type }}">
-            <img src="{{ url_for('static', filename='img/' + ('movie-badge.svg' if result.media_type == 'Movie' else 'tvshow-badge.svg')) }}" alt="{{ result.media_type }}">
-        </span>
-        <h2>{{ result.title }} ({{ result.year }})</h2>
-        {% if result.runtime and result.runtime != 'N/A' %}
-        <p><strong>Runtime:</strong> {{ result.runtime }} min</p>
-        {% endif %}
-        <p><strong>Genres:</strong> {{ result.genres or 'N/A' }}</p>
-        <p><strong>Rating:</strong> {{ result.rating or 'N/A' }}</p>
-        {% if result.audience_rating %}
-        <p><strong>Audience Score:</strong> ⭐ {{ result.audience_rating }}</p>
-        {% endif %}
-        <p style="margin: 16px 0;">{{ result.summary }}</p>
-
-        <div style="margin-top: 16px;">
-            {% if result.link %}
-            <a href="{{ result.link }}" target="_blank">
-                <button type="button">▶️ Watch in Plex</button>
-            </a>
-            {% endif %}
-
-            <form method="POST" style="display: inline;">
-                <input type="hidden" name="saved_title" value="{{ result.title }}">
-                <input type="hidden" name="saved_year" value="{{ result.year }}">
-                <input type="hidden" name="saved_summary" value="{{ result.summary }}">
-                <input type="hidden" name="saved_genres" value="{{ result.genres }}">
-                <input type="hidden" name="saved_poster" value="{{ result.poster }}">
-                <input type="hidden" name="saved_link" value="{{ result.link }}">
-                <input type="hidden" name="saved_rating" value="{{ result.rating }}">
-                <input type="hidden" name="saved_runtime" value="{{ result.runtime }}">
-                <input type="hidden" name="saved_audience_rating" value="{{ result.audience_rating }}">
-                <input type="hidden" name="saved_media_type" value="{{ result.media_type }}">
-                <button type="submit" name="add_to_watchlist" value="true">➕ Add to Watchlist</button>
-            </form>
-        </div>
-    </div>
-    {% endfor %}
-
-    {% if config.enable_history != false %}
-        {% if show_history %}
-        <div class="history-card">
-            <h3>Session History</h3>
-            <form method="POST" style="display: flex; justify-content: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap;">
-                <button type="submit" name="toggle_history" value="true" style="width: auto;">Hide</button>
-                <button type="submit" name="clear_history" value="true" style="width: auto; background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border);">Clear</button>
-            </form>
-            {% for item in pick_history %}
-            <div class="result-card" style="text-align: center;">
-                {% if item.poster %}
-                    <img src="{{ item.poster }}" alt="Poster" class="poster">
-                {% endif %}
-                <span class="media-type-badge {{ 'movie' if item.media_type == 'Movie' else 'tvshow' }}" title="{{ item.media_type or 'Movie' }}">
-                    <img src="{{ url_for('static', filename='img/' + ('movie-badge.svg' if item.media_type == 'Movie' else 'tvshow-badge.svg')) }}" alt="{{ item.media_type or 'Movie' }}">
-                </span>
-                <h2>{{ item.title }} ({{ item.year }})</h2>
-                {% if item.runtime and item.runtime != 'N/A' %}
-                <p><strong>Runtime:</strong> {{ item.runtime }} min</p>
-                {% endif %}
-                <p><strong>Genres:</strong> {{ item.genres or 'N/A' }}</p>
-                <p><strong>Rating:</strong> {{ item.rating or 'N/A' }}</p>
-                {% if item.audience_rating %}
-                <p><strong>Audience Score:</strong> ⭐ {{ item.audience_rating }}</p>
-                {% endif %}
-                <p style="margin: 16px 0;">{{ item.summary }}</p>
-                {% if item.link %}
-                <a href="{{ item.link }}" target="_blank">
-                    <button type="button">▶️ Watch in Plex</button>
-                </a>
-                {% endif %}
-            </div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <form method="POST" style="text-align: center; margin-top: 32px;">
-            <button type="submit" name="toggle_history" value="true" style="width: auto; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border);">📖 View History</button>
-        </form>
-        {% endif %}
-    {% endif %}
-
-    {% else %}
-    <div style="text-align: center; padding: 40px 20px;">
-        <h2 style="margin-bottom: 16px;">Welcome to MediaRoulette</h2>
-        <p class="text-muted" style="margin-bottom: 24px;">Sign in with your Plex account to get started.</p>
-        <a href="{{ url_for('plex_login') }}">
-            <button type="button" style="width: auto; padding: 14px 32px;">🔐 Sign in with Plex</button>
-        </a>
-    </div>
-    {% endif %}
-
+{% extends 'base.html' %}{% from '_program.html' import film %}
+{% block content %}
+{% if config.get('plex_token') %}
+{% if 'reset_seen' in request.form or 'reset_filters' in request.form %}{% set results = [] %}{% set all_seen = false %}{% endif %}
+<div class="picker">
+<form method="post" id="spin-form">
+<details id="filters" open>
+<summary>Filters</summary>
+<div class="fields">
+<label>Media type<select name="media_type" id="media_type">
+{% if has_movies and has_tvshows %}
+<option value="both" {% if filters.media_type == 'both' or not filters.media_type %}selected{% endif %}>Movies & TV Shows</option>
+{% endif %}
+{% if has_movies %}
+<option value="movie" {% if filters.media_type == 'movie' or (has_movies and not has_tvshows) %}selected{% endif %}>Movies Only</option>
+{% endif %}
+{% if has_tvshows %}
+<option value="show" {% if filters.media_type == 'show' or (has_tvshows and not has_movies) %}selected{% endif %}>TV Shows Only</option>
+{% endif %}
+</select></label>
+<label>Genre<select name="genre" id="genre">
+<option value="">All Genres</option>
+{% for genre in genres %}
+<option value="{{ genre }}" {% if filters.genre == genre %}selected{% endif %}>{{ genre }}</option>
+{% endfor %}
+</select></label>
+<label>Content rating<select name="rating" id="rating">
+<option value="">All Ratings</option>
+{% for rating in rating_options %}
+<option value="{{ rating }}" {% if filters.rating == rating %}selected{% endif %}>{{ rating }}</option>
+{% endfor %}
+</select></label>
+<label>Minimum score<select name="min_score" id="min_score">
+<option value="" {% if not filters.min_score %}selected{% endif %}>Any Score</option>
+<option value="5" {% if filters.min_score == '5' %}selected{% endif %}>5+</option>
+<option value="6" {% if filters.min_score == '6' %}selected{% endif %}>6+</option>
+<option value="7" {% if filters.min_score == '7' %}selected{% endif %}>7+</option>
+<option value="8" {% if filters.min_score == '8' %}selected{% endif %}>8+</option>
+<option value="9" {% if filters.min_score == '9' %}selected{% endif %}>9+</option>
+</select></label>
+<label class="wide">Keyword<input type="search" name="keyword" id="keyword" placeholder="e.g. survival, comedy" value="{{ filters.keyword or '' }}"></label>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const spinForm = document.getElementById('spin-form');
-    const spinBtn = document.getElementById('spin-btn');
-    
-    if (spinForm && spinBtn) {
-        spinForm.addEventListener('submit', function() {
-            spinBtn.disabled = true;
-            spinBtn.innerHTML = '🎲 Spinning...';
-            spinBtn.style.opacity = '0.6';
-            spinBtn.style.cursor = 'not-allowed';
-        });
-    }
-});
-</script>
-</body>
-</html>
+{% for key,label in [('unwatched','Unwatched only'),('recent_releases','Released in the last 5 years'),('show_three','Show 3 results')] %}
+<label class="check"><input type="checkbox" name="{{ key }}" {% if filters[key] %}checked{% endif %}>{{ label }}</label>{% endfor %}
+<div class="resets"><button class="quiet" name="reset_filters" value="true">Reset filters</button>
+{% if seen_count %}<button class="quiet" name="reset_seen" value="true" title="Include previous picks again">Reset seen ({{ seen_count }})</button>{% endif %}</div>
+</details>
+<button id="spin-btn" class="primary" type="submit"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M3 14l1 2a8.5 8.5 0 0 0 16-1"/></svg><span>{{ 'Spin again' if results else 'Spin' }}</span></button>
+</form>
+<section class="program" aria-label="Picker results">
+{% if all_seen %}<form class="notice" method="post">You’ve seen all {{ total_matching }} matches. Further spins may repeat titles. <button name="reset_seen" value="true">Reset seen</button></form>{% endif %}
+{% if results %}
+<h1 class="eyebrow">Tonight’s {{ 'picks' if results|length > 1 else 'pick' }}</h1>
+<div {% if results|length == 1 %}class="feature"{% endif %}>{% for result in results %}{{ film(result,'pick') }}{% endfor %}</div>
+{% else %}
+<div class="panorama"><div>
+{% if 'saved_results' in session %}<h1>No matches</h1><p>Try a different genre or reset your filters.</p>
+<button form="spin-form" name="reset_filters" value="true">Reset filters</button>
+{% else %}<div class="eyebrow">From your Plex library</div><h1>What’s on<br>tonight?</h1><p>Spin for a surprise, or narrow the field with filters.</p>{% endif %}
+</div></div>
+{% endif %}
+{% if config.enable_history != false %}
+<div class="heading history"><h2>Recent picks</h2><form method="post" class="actions">
+<button name="toggle_history" value="true">{{ 'Hide history' if show_history else 'View history' }}</button>
+{% if show_history and pick_history %}<button class="quiet danger" name="clear_history" value="true">Clear history</button>{% endif %}</form></div>
+{% if show_history %}{% for entry in pick_history %}{{ film(entry,'history') }}{% else %}<p class="sub">Your picks will appear here after a spin.</p>{% endfor %}{% endif %}
+{% endif %}
+</section></div>
+{% else %}
+<section class="panorama"><div><h1>Connect Plex</h1><p>Sign in to pick movies and shows from your library.</p><a class="btn primary" href="{{ url_for('plex_login') }}">Sign in with Plex</a></div></section>
+{% endif %}
+{% endblock %}

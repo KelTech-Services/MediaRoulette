@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{% block title %}Picker{% endblock %} · MediaRoulette</title>
+<link rel="icon" href="{{ url_for('static',filename='favicon.ico') }}">
+<script>
+const root = document.documentElement;
+let initial = {{ (default_theme or config.get('default_theme','dark')) | tojson }};
+try { initial = localStorage.getItem('theme') || initial } catch {}
+root.className = initial === 'light' ? 'light' : 'dark';
+</script>
+<link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+<script defer src="{{ url_for('static',filename='ui.js') }}"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+{% set home = request.endpoint in ['index','watchlist','settings'] %}
+<a class="brand" href="{{ url_for('index') if home else '#main' }}"><img src="{{ url_for('static',filename='img/logo.png') }}" alt="MediaRoulette" width="1024" height="1024" fetchpriority="high"></a>
+{% if home %}
+<nav aria-label="Main">{% for key,label in [('index','Picker'),('watchlist','Watchlist'),('settings','Settings')] %}
+<a href="{{ url_for(key) }}" {% if request.endpoint==key %}aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}</nav>{% endif %}
+<button type="button" id="theme-toggle" class="quiet" aria-label="Switch theme">
+<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="moon" d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg></button>
+</div></header>
+<main id="main" class="wrap" tabindex="-1">{% block content %}{% endblock %}</main>
+</body></html>
